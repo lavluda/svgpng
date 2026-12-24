@@ -5,6 +5,7 @@
 package svgpng
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"errors"
@@ -60,6 +61,7 @@ type Renderer struct {
 	slots chan struct{}
 	pages uint32
 	trust bool
+	rows  int // the height of a band in a test
 
 	mu     sync.Mutex
 	engine *engine
@@ -155,7 +157,7 @@ func (r *Renderer) Render(ctx context.Context, svg []byte, p Picture) ([]byte, e
 		r.release(first)
 		return nil, err
 	}
-	j := &job{picture: p, w: w, h: h, rows: bandRows(w)}
+	j := &job{picture: p, w: w, h: h, rows: cmp.Or(r.rows, bandRows(w))}
 	j.bands = make([]band, (h+j.rows-1)/j.rows)
 
 	ctx, cancel := context.WithCancelCause(ctx)

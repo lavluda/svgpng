@@ -1,7 +1,7 @@
 //! The WebAssembly side of svgpng: one parsed SVG per instance, drawn in horizontal bands.
 
-use resvg::tiny_skia::{PixmapMut, Transform};
-use resvg::usvg::{Group, Node, Options, Resolvers, Tree, roxmltree};
+use resvg::tiny_skia::{IntRect, PixmapMut, Transform};
+use resvg::usvg::{Options, Resolvers, Tree, roxmltree};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -77,42 +77,33 @@ pub extern "C" fn height() -> f32 {
     with(|s| s.tree.as_ref().map_or(0.0, |t| t.size().height()))
 }
 
+/// The rows that are drawn above and below a band, and dropped. tiny-skia draws a thin line or a curve in another way in the
+/// first rows after the edge of a pixmap.
+const MARGIN: u32 = 2;
+
 /// Draws the rows `y..y+rows` of the picture of `w` x `h` pixels. Returns the address of `w * rows` RGBA pixels with
 /// straight alpha. The colour of a transparent pixel is `clear` in each channel.
 #[unsafe(no_mangle)]
 pub extern "C" fn render(w: u32, h: u32, y: u32, rows: u32, clear: u32) -> *const u8 {
     with(|s| {
         let Some(tree) = &s.tree else { return std::ptr::null() };
+        // The edges of the picture have no margin: resvg cuts there too.
+        let top = y.saturating_sub(MARGIN);
+        let bottom = (y + rows + MARGIN).min(h);
         s.band.clear();
-        s.band.resize(w as usize * rows as usize * 4, 0);
-        let Some(mut pixmap) = PixmapMut::from_bytes(&mut s.band, w, rows) else { return std::ptr::null() };
+        s.band.resize(w as usize * (bottom - top) as usize * 4, 0);
+        let canvas = IntRect::from_xywh(0, -(top as i32), w, h);
+        let (Some(mut pixmap), Some(canvas)) = (PixmapMut::from_bytes(&mut s.band, w, bottom - top), canvas) else {
+            return std::ptr::null();
+        };
         let (sx, sy) = (w as f32 / tree.size().width(), h as f32 / tree.size().height());
-        let root = Transform::from_row(sx, 0.0, 0.0, sy, 0.0, -(y as f32));
-        draw(tree.root(), root, root, &mut pixmap);
-        straight(&mut s.band, clear as u8);
-        s.band.as_ptr()
+        let root = Transform::from_row(sx, 0.0, 0.0, sy, 0.0, -(top as f32));
+        resvg::render_part(tree, root, canvas, &mut pixmap);
+        let row = w as usize * 4;
+        let band = &mut s.band[(y - top) as usize * row..][..rows as usize * row];
+        straight(band, clear as u8);
+        band.as_ptr()
     })
-}
-
-/// Draws the children of a group that touch the band. resvg draws a filter group in full, also when no pixel of it is
-/// in the band. `page` maps the coordinates of the document to the band, `ts` those of the group.
-fn draw(group: &Group, page: Transform, ts: Transform, pixmap: &mut PixmapMut) {
-    for node in group.children() {
-        if let Node::Group(g) = node
-            && !g.should_isolate()
-        {
-            draw(g, page, ts.pre_concat(g.transform()), pixmap);
-            continue;
-        }
-        let Some(bbox) = node.abs_layer_bounding_box() else { continue };
-        let Some(on_page) = bbox.transform(page) else { continue };
-        // 2 px more on each side for the pixels of the anti-aliasing
-        if on_page.bottom() < -2.0 || on_page.top() > pixmap.height() as f32 + 2.0 {
-            continue;
-        }
-        // render_node moves the node to the origin
-        resvg::render_node(node, ts.pre_translate(bbox.x(), bbox.y()), pixmap);
-    }
 }
 
 fn straight(pixels: &mut [u8], clear: u8) {

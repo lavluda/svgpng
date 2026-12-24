@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-resvg = { version = "=0.51.0", default-features = false }
+resvg = { path = "resvg" }
 
 [profile.release]
 opt-level = 3

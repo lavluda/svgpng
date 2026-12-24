@@ -12,7 +12,10 @@ docker run --rm -v "$PWD:/engine:ro" rust:1.100.1-slim@sha256:bdf548b9314415469f
     echo "engine.wasm contains these Rust crates."
     cargo tree --locked --target wasm32-unknown-unknown -e normal,no-proc-macro --prefix none -f "{p}|{l}" | sed "s/ (\*)//" | sort -u | grep -v "^engine " |
     while IFS="|" read -r crate licence; do
-      dir=$(ls -d /usr/local/cargo/registry/src/*/"$(echo "$crate" | sed "s/ (proc-macro)//; s/ v/-/")")
+      case $crate in
+        "resvg "*) dir=resvg crate="resvg v0.51.0, changed: see engine/resvg/CHANGES.md" ;;
+        *) dir=$(ls -d /usr/local/cargo/registry/src/*/"$(echo "$crate" | sed "s/ (proc-macro)//; s/ v/-/")") ;;
+      esac
       echo; echo "==== $crate: $licence"
       find "$dir" -maxdepth 1 -iname "licen[sc]e*" -o -maxdepth 1 -iname "copying*" | sort | while read -r f; do echo "---- ${f##*/}"; cat "$f"; echo; done
     done

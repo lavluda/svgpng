@@ -1,5 +1,9 @@
 # svgpng
 
+**Do not use v0.1.0:** it does not draw horizontal and vertical lines, and it can cut or
+lose thick strokes. v0.1.1 corrects this. A limit is left: where a curve crosses the edge
+of a band, some pixels on its edge can differ from a picture that is drawn in one piece.
+
 Turns an SVG into a PNG in Go. No cgo, no other program.
 
 The renderer is [resvg](https://github.com/linebender/resvg) 0.51, compiled to
