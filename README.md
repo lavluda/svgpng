@@ -1,18 +1,33 @@
 # svgpng
 
-**Use [gosvg](https://github.com/lavluda/gosvg) for new code.** It draws more, writes JPEG too, and
-draws the same picture for each number of bands. svgpng gets no new features.
+[![CI](https://github.com/lavluda/svgpng/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/lavluda/svgpng/actions/workflows/test.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/lavluda/svgpng.svg)](https://pkg.go.dev/github.com/lavluda/svgpng)
+[![Version](https://img.shields.io/github/v/tag/lavluda/svgpng?label=version&sort=semver)](https://github.com/lavluda/svgpng/tags)
+[![Go version](https://img.shields.io/github/go-mod/go-version/lavluda/svgpng)](https://github.com/lavluda/svgpng/blob/main/go.mod)
+[![License](https://img.shields.io/github/license/lavluda/svgpng)](https://github.com/lavluda/svgpng/blob/main/LICENSE)
+[![Open issues](https://img.shields.io/github/issues/lavluda/svgpng)](https://github.com/lavluda/svgpng/issues)
 
-**Do not use v0.1.0:** it does not draw horizontal and vertical lines, and it can cut or
-lose thick strokes. v0.1.1 draws some filters wrong on amd64. v0.1.2 corrects both. A limit is left: where a curve crosses the edge
-of a band, some pixels on its edge can differ from a picture that is drawn in one piece.
+**Fast SVG to PNG for Go. No cgo, no other program.**
 
-Turns an SVG into a PNG in Go. No cgo, no other program.
+[Install](#install) · [Quick start](#quick-start) · [Options](#options) · [Not supported](#not-supported) · [Speed](#speed) · [License](#license)
+
+> **Use [gosvg](https://github.com/lavluda/gosvg) for new code.** It draws more, writes JPEG too, and
+> draws the same picture for each number of bands. svgpng gets no new features.
 
 The renderer is [resvg](https://github.com/linebender/resvg) 0.51, compiled to
 WebAssembly with SIMD and run by [wazero](https://github.com/tetratelabs/wazero).
 It draws a picture in horizontal bands, many at the same time. So a picture of
 7500 x 7500 pixels uses all processors, and about 200 MB of memory with 4 workers.
+
+## Install
+
+```sh
+go get github.com/lavluda/svgpng
+```
+
+Requires Go 1.27 or later.
+
+## Quick start
 
 ```go
 r := svgpng.New(svgpng.Options{}) // one for the program, for all goroutines
@@ -49,6 +64,14 @@ access to files or to the network.
 - Compressed SVG (`.svgz`), animation and scripts
 - Pictures of more than 32767 pixels on one side
 
+## Known problems
+
+- **Do not use v0.1.0:** it does not draw horizontal and vertical lines, and it can cut or
+  lose thick strokes.
+- v0.1.1 draws some filters wrong on amd64. v0.1.2 corrects both.
+- Where a curve crosses the edge of a band, some pixels on its edge can differ from a
+  picture that is drawn in one piece.
+
 ## Speed
 
 Three charts of 1200 x 1200 units with clip paths, dashes and blur, in a
@@ -72,9 +95,12 @@ go test ./...
 go test -run xxx -fuzz FuzzRender -fuzztime 1m
 ```
 
-## Licence
+## Contributing
 
-MIT. `engine.wasm` contains Rust crates under MIT, Apache-2.0 and BSD licences: see
+Bug reports and pull requests are welcome. For a large change, please
+[open an issue](https://github.com/lavluda/svgpng/issues) first. Run `go test ./...` before you send a pull request.
+
+## License
+
+[MIT](https://github.com/lavluda/svgpng/blob/main/LICENSE). `engine.wasm` contains Rust crates under MIT, Apache-2.0 and BSD licences: see
 `THIRD_PARTY_LICENSES`. wazero has the Apache-2.0 licence.
-
-Requires Go 1.27 or later.
