@@ -93,7 +93,7 @@ func TestBandsMakeTheSamePictureAsOnePass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.release(in)
+	defer r.release(t.Context(), in)
 	want, err := in.render(t.Context(), &job{w: b.Dx(), h: b.Dy()}, 0, b.Dy())
 	if err != nil {
 		t.Fatal(err)
@@ -178,6 +178,31 @@ func TestCancelStopsTheEngine(t *testing.T) {
 	svg := svgOf(100, 100, `<circle cy="240" r="70215" fill="none" stroke="#222" stroke-dasharray="7,5"/>`)
 	if _, err := r.Render(ctx, svg, Picture{}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v, want context.DeadlineExceeded", err)
+	}
+	render(t, r, svgOf(9, 9, ""), Picture{})
+}
+
+// wazero watches the context in another goroutine, and can close the module just after the last call returned.
+func TestCancelledWorkerIsNotUsedAgain(t *testing.T) {
+	r := newRenderer(t, Options{Workers: 1})
+	e, err := r.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.active.Done()
+	if err := r.acquire(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	in, err := r.open(ctx, e, svgOf(9, 9, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	r.release(ctx, in)
+	if len(r.idle) != 0 {
+		t.Error("the next picture gets a worker that can be closed")
 	}
 	render(t, r, svgOf(9, 9, ""), Picture{})
 }

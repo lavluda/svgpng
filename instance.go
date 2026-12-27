@@ -37,7 +37,7 @@ func (r *Renderer) open(ctx context.Context, e *engine, svg []byte) (*instance, 
 		return nil, err
 	}
 	if err := in.parse(ctx, svg); err != nil {
-		r.release(in)
+		r.release(ctx, in)
 		return nil, err
 	}
 	return in, nil
@@ -59,8 +59,10 @@ func (r *Renderer) instance(e *engine) (*instance, error) {
 	return &instance{mod: mod}, nil
 }
 
-func (r *Renderer) release(in *instance) {
-	if in.broken || in.mod.Memory().Size() > maxIdleMemory {
+// release frees the worker. ctx is the context of the last calls.
+func (r *Renderer) release(ctx context.Context, in *instance) {
+	// wazero can close the module a moment after a call returned, but only when ctx has ended.
+	if in.broken || ctx.Err() != nil || in.mod.Memory().Size() > maxIdleMemory {
 		_ = in.mod.Close(context.Background()) // the module has no files or imports, so nothing can fail here
 	} else {
 		r.mu.Lock()
