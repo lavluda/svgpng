@@ -154,7 +154,7 @@ func (r *Renderer) Render(ctx context.Context, svg []byte, p Picture) ([]byte, e
 	}
 	w, h, err := first.size(ctx, p.DPI)
 	if err != nil {
-		r.release(first)
+		r.release(ctx, first)
 		return nil, err
 	}
 	j := &job{picture: p, w: w, h: h, rows: cmp.Or(r.rows, bandRows(w))}
@@ -173,7 +173,7 @@ func (r *Renderer) Render(ctx context.Context, svg []byte, p Picture) ([]byte, e
 			in, err := r.open(ctx, e, svg)
 			if err == nil {
 				err = j.work(ctx, in)
-				r.release(in)
+				r.release(ctx, in)
 			}
 			if err != nil {
 				cancel(err)
@@ -183,7 +183,7 @@ func (r *Renderer) Render(ctx context.Context, svg []byte, p Picture) ([]byte, e
 	if err := j.work(ctx, first); err != nil {
 		cancel(err)
 	}
-	r.release(first)
+	r.release(ctx, first)
 	stopWaiting() // no band is left, so a helper without a worker is not needed
 	helpers.Wait()
 	if err := context.Cause(ctx); err != nil {
